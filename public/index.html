@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Eunatz HTML to Video</title>
+<style>
+:root{--bg:#0d1117;--panel:#161b22;--line:#2a313c;--txt:#e6edf3;--mut:#8b949e;--acc:#f5c518;--acc2:#2ea043}
+*{box-sizing:border-box;margin:0;font-family:system-ui,sans-serif}
+body{background:var(--bg);color:var(--txt);padding:18px;max-width:1280px;margin:auto}
+h1{font-size:22px}h1 span{color:var(--acc)}
+.sub{color:var(--mut);font-size:13px;margin:4px 0 16px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:900px){.grid{grid-template-columns:1fr}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
+label{font-size:12px;color:var(--mut);display:block;margin:10px 0 4px}
+textarea,input,select{width:100%;background:#0d1117;color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:9px;font-size:13px}
+textarea{height:230px;font-family:ui-monospace,monospace;font-size:12px}
+.row{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+button{background:var(--acc);color:#111;border:0;border-radius:8px;padding:11px 16px;font-weight:700;cursor:pointer;margin-top:14px}
+button.ghost{background:transparent;color:var(--txt);border:1px solid var(--line)}
+button.green{background:var(--acc2);color:#fff}
+iframe{width:100%;aspect-ratio:16/9;border:1px solid var(--line);border-radius:8px;background:
+ repeating-conic-gradient(#222 0 25%,#2c2c2c 0 50%) 0 0/24px 24px}
+.job{border:1px solid var(--line);border-radius:8px;padding:10px;margin-top:10px;font-size:13px}
+.bar{height:6px;background:#0d1117;border-radius:3px;margin-top:6px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--acc);transition:width .3s}
+a{color:var(--acc)} .mut{color:var(--mut);font-size:12px}
+.check{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:13px}
+.check input{width:auto}
+</style></head><body>
+<h1>✂️ Eunatz <span>HTML to Video</span></h1>
+<p class="sub">Tempel code HTML animasi, preview, atur render, masukkan antrean batch, unduh video + CSV metadata Adobe Stock &amp; Shutterstock.</p>
+<div class="grid">
+ <div class="panel">
+  <label>Nama aset</label><input id="name" value="motion-01">
+  <label>Code HTML (tempel di sini, atau unggah banyak file .html untuk batch)</label>
+  <textarea id="code" spellcheck="false"></textarea>
+  <input type="file" id="files" accept=".html,.htm" multiple style="margin-top:10px">
+  <div class="row">
+   <div><label>Resolusi</label><select id="res">
+     <option value="1920x1080">FHD 1920×1080</option>
+     <option value="3840x2160" selected>4K 3840×2160</option>
+     <option value="1080x1920">Vertikal 1080×1920</option>
+     <option value="2160x3840">Vertikal 4K 2160×3840</option>
+     <option value="1080x1080">Square 1080×1080</option>
+   </select></div>
+   <div><label>Durasi (detik)</label><input id="dur" type="number" value="10" min="1" max="60"></div>
+   <div><label>FPS</label><select id="fps"><option>24</option><option>25</option><option selected>30</option><option>60</option></select></div>
+   <div><label>Format</label><select id="fmt">
+     <option value="mp4">MP4 (H.264)</option>
+     <option value="mov">MOV (ProRes)</option>
+     <option value="webm">WebM (VP9)</option>
+   </select></div>
+  </div>
+  <label class="check"><input type="checkbox" id="alpha"> Background transparan (alpha) — otomatis MOV ProRes 4444 bila format MP4</label>
+  <label>Judul (Adobe, maks ~70 karakter disarankan)</label><input id="title">
+  <label>Deskripsi (Shutterstock, maks 150 karakter)</label><input id="desc">
+  <label>Keywords (pisah koma, maks 49; 10 pertama terpenting)</label><input id="kw">
+  <div class="row2">
+   <div><label>Kategori Adobe (kode angka)</label><input id="acat" placeholder="mis. 8 = Backgrounds/Textures"></div>
+   <div><label>Kategori Shutterstock</label><input id="scat" placeholder="mis. Backgrounds/Textures,Abstract"></div>
+  </div>
+  <button onclick="preview()">▶ Preview</button>
+  <button class="green" onclick="enqueue()">＋ Masukkan Antrean &amp; Render</button>
+ </div>
+ <div class="panel">
+  <label>Preview langsung</label>
+  <iframe id="pv" sandbox="allow-scripts"></iframe>
+  <p class="mut" style="margin-top:8px">Preview berjalan real-time di browser. Render memakai virtual time, jadi frame pertama persis awal animasi dan gerakannya deterministik.</p>
+  <label style="margin-top:16px">Antrean render</label>
+  <div id="jobs"><p class="mut">Belum ada antrean.</p></div>
+  <button class="ghost" onclick="dl('/api/csv/adobe')">⬇ CSV Adobe Stock</button>
+  <button class="ghost" onclick="dl('/api/csv/shutterstock')">⬇ CSV Shutterstock</button>
+  <button class="ghost" onclick="clearJobs()">Bersihkan antrean</button>
+ </div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const sample=`<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+body{margin:0;overflow:hidden;background:#0b1026}
+.ball{position:absolute;width:180px;height:180px;border-radius:50%;left:10%;top:35%;
+background:radial-gradient(circle at 35% 35%,#ffe9a8,#f5c518 60%,#b8860b);
+animation:bounce 2s ease-in-out infinite alternate}
+@keyframes bounce{from{transform:translate(0,0)}to{transform:translate(1200px,-260px)}}
+</style></head><body><div class="ball"></div></body></html>`;
+$('code').value=sample;
+function preview(){$('pv').srcdoc=$('code').value}
+preview();
+function settings(){const[w,h]=$('res').value.split('x').map(Number);
+ return{width:w,height:h,duration:+$('dur').value,fps:+$('fps').value,
+ transparent:$('alpha').checked,format:$('fmt').value,
+ title:$('title').value,description:$('desc').value,keywords:$('kw').value,
+ adobeCategory:$('acat').value,shutterstockCategories:$('scat').value}}
+async function enqueue(){
+ const files=[...$('files').files];const items=[];
+ if(files.length){for(const f of files)items.push({name:f.name.replace(/\.html?$/i,''),
+   html:await f.text(),...settings()});}
+ else items.push({name:$('name').value,html:$('code').value,...settings()});
+ await fetch('/api/queue',{method:'POST',headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({items})});
+ $('files').value='';poll();
+}
+async function poll(){
+ const s=await(await fetch('/api/status')).json();
+ $('jobs').innerHTML=s.jobs.length?s.jobs.map(j=>`<div class="job">
+  <b>${j.name}</b> <span class="mut">${j.width}×${j.height} · ${j.duration}s · ${j.fps}fps${j.transparent?' · alpha':''} · ${j.format.toUpperCase()}</span><br>
+  Status: ${j.status}${j.status==='rendering'?' '+j.progress+'%':''}
+  ${j.file?`· <a href="/output/${encodeURIComponent(j.file)}">⬇ ${j.file}</a>`:''}
+  ${j.error?`<br><span style="color:#f85149">${j.error}</span>`:''}
+  <div class="bar"><i style="width:${j.progress}%"></i></div></div>`).join('')
+  :'<p class="mut">Belum ada antrean.</p>';
+ if(s.jobs.some(j=>j.status==='queued'||j.status==='rendering'))setTimeout(poll,1000);
+}
+function dl(u){location.href=u}
+async function clearJobs(){await fetch('/api/clear',{method:'POST'});poll()}
+poll();
+</script></body></html>
